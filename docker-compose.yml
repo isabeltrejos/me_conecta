@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: meconecta-postgres
+    environment:
+      POSTGRES_DB: meconecta
+      POSTGRES_USER: meconecta
+      POSTGRES_PASSWORD: meconecta
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meconecta -d meconecta"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: meconecta-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    container_name: meconecta-valhalla
+    ports:
+      - "8002:8002"
+    environment:
+      # Extracto OSM de Colombia (Geofabrik); en el primer arranque construye los tiles
+      tile_urls: https://download.geofabrik.de/south-america/colombia-latest.osm.pbf
+      build_elevation: "False"
+      build_admins: "False"
+      build_time_zones: "False"
+      serve_tiles: "True"
+    volumes:
+      - ./valhalla_tiles:/custom_files
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: meconecta-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env.example
+        required: true
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://meconecta:meconecta@postgres:5432/meconecta
+      SYNC_DATABASE_URL: postgresql+psycopg://meconecta:meconecta@postgres:5432/meconecta
+      REDIS_URL: redis://redis:6379/0
+      VALHALLA_URL: http://valhalla:8002
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
