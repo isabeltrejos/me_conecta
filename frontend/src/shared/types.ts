@@ -1,5 +1,8 @@
 export type VehicleType = 'moto' | 'camioneta'
 export type TechStatus = 'idle' | 'en_route' | 'on_site' | 'delayed' | 'on_lunch' | 'offline'
+export type OrderType = 'installation' | 'support' | 'relocation'
+export type PropertyType = 'casa' | 'apartamento' | 'local_pyme'
+export type Priority = 'standard' | 'vip_pyme'
 export type OrderState =
   | 'pending'
   | 'assigned'
@@ -41,9 +44,9 @@ export interface ServiceOrder {
   customer_id: string
   customer_name: string
   customer_phone: string
-  order_type: 'installation' | 'support' | 'relocation'
-  property_type: 'casa' | 'apartamento' | 'local_pyme' | null
-  priority: 'standard' | 'vip_pyme'
+  order_type: OrderType
+  property_type: PropertyType | null
+  priority: Priority
   requires_heights: boolean
   requires_van: boolean
   routers_needed: number
@@ -67,23 +70,38 @@ export interface ServiceOrder {
   attention_reason: string | null
 }
 
+export interface NotificationItem {
+  id: string
+  order_id?: string
+  customer_id?: string
+  channel?: string
+  event_type: string
+  message: string
+  status?: string
+  created_at: string
+}
+
+export interface DispatchEventItem {
+  event_id: string
+  timestamp: string
+  event_type: string
+  payload: Record<string, unknown>
+}
+
+export interface LiveAlert {
+  id: string
+  type: 'DWELL_THRESHOLD_EXCEEDED' | 'TECH_DELAY_REPORTED' | 'PIN_CHECK_REQUIRED' | 'NEEDS_ATTENTION' | string
+  timestamp: string
+  payload: Record<string, unknown>
+}
+
 export interface DispatchState {
   depot: DepotInfo
   technicians: Technician[]
   orders: ServiceOrder[]
   exceptions: ServiceOrder[]
-  events: Array<{
-    event_id: string
-    timestamp: string
-    event_type: string
-    payload: Record<string, unknown>
-  }>
-  notifications: Array<{
-    id: string
-    event_type: string
-    message: string
-    created_at: string
-  }>
+  events: DispatchEventItem[]
+  notifications: NotificationItem[]
   metrics: {
     total_orders: number
     assigned_orders: number
@@ -96,4 +114,60 @@ export interface DispatchState {
 export interface ZonesResponse {
   depot: DepotInfo
   zones: GeoJSON.FeatureCollection
+}
+
+export interface SlotOption {
+  id: string
+  label: string
+  start_hour: number
+  end_hour: number
+  available: boolean
+  remaining_capacity_min: number
+}
+
+export interface CustomerLookupResult {
+  found: boolean
+  customer: {
+    id: string
+    name: string
+    phone_whatsapp: string
+    document_id: string
+    verified_address_raw: string
+    verified_address_hint: string
+    verified_lat: number
+    verified_lng: number
+  } | null
+}
+
+export interface CreateOrderPayload {
+  customer_name: string
+  phone_whatsapp: string
+  document_id?: string
+  order_type: OrderType
+  property_type?: PropertyType
+  priority?: Priority
+  requires_heights?: boolean
+  requires_van?: boolean
+  routers_needed?: number
+  address_raw: string
+  address_hint?: string
+  observations?: string
+  lat?: number
+  lng?: number
+  pin_adjusted?: boolean
+  time_window_start: string
+  time_window_end: string
+  is_urgent_today?: boolean
+}
+
+export interface CreateOrderResponse {
+  order: ServiceOrder
+  tracking_url: string
+  pin_check_required: boolean
+  detected_hints: string[]
+}
+
+export interface WsMessage<T = Record<string, unknown>> {
+  type: string
+  payload: T
 }

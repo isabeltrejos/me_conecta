@@ -1,6 +1,7 @@
 import asyncio
 import re
 from dataclasses import dataclass
+from typing import Any, Optional
 import httpx
 
 from core.config import get_settings
@@ -21,10 +22,16 @@ class GeocodeResult:
 class GeocodingService:
     """Geocodificación vía API pública de Photon + caché local y respaldo por zona."""
 
-    def __init__(self, photon_url: str | None = None, offline_mode: bool = False) -> None:
+    def __init__(
+        self,
+        photon_url: str | None = None,
+        offline_mode: bool = False,
+        repository: Optional[Any] = None,
+    ) -> None:
         settings = get_settings()
         self.photon_url = photon_url or settings.photon_url
         self.offline_mode = offline_mode
+        self.repository = repository
         self._memory_cache: dict[str, GeocodeResult] = {}
 
     @staticmethod
@@ -59,6 +66,20 @@ class GeocodingService:
         if norm in self._memory_cache:
             return self._memory_cache[norm]
 
+        # Caché persistente en PostgreSQL (geocoding_cache)
+        if self.repository is not None:
+            cached = await self.repository.get_cached_geocode(norm)
+            if cached is not None:
+                c_lat, c_lng, _src = cached
+                res = GeocodeResult(
+                    lat=c_lat,
+                    lng=c_lng,
+                    confidence=GeoConfidence.MEDIUM,
+                    source="cache",
+                )
+                self._memory_cache[norm] = res
+                return res
+
         if not self.offline_mode:
             try:
                 async def _query_photon():
@@ -85,6 +106,8 @@ class GeocodingService:
                         source="photon",
                     )
                     self._memory_cache[norm] = res
+                    if self.repository is not None:
+                        await self.repository.save_cached_geocode(norm, res.lat, res.lng, "photon")
                     return res
             except Exception:
                 pass

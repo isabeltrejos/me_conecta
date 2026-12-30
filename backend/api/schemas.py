@@ -1,5 +1,5 @@
 from datetime import datetime, time
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
 from domain.enums import (
@@ -16,6 +16,7 @@ from domain.enums import (
 class HealthResponse(BaseModel):
     status: str
     app_name: str
+    postgres_online: bool
     valhalla_online: bool
     redis_online: bool
     depot: dict[str, Any]
@@ -116,6 +117,8 @@ class CreateOrderIn(BaseModel):
     def validate_time_window(self) -> "CreateOrderIn":
         if self.time_window_end <= self.time_window_start:
             raise ValueError("time_window_end debe ser posterior a time_window_start")
+        if (self.lat is None) != (self.lng is None):
+            raise ValueError("Debe enviar tanto lat como lng, o ninguno")
         return self
 
 
@@ -136,8 +139,35 @@ class SimulatorSeedIn(BaseModel):
 
 
 class InjectEventIn(BaseModel):
-    event_type: str  # "URGENT_ORDER_CREATED" | "TECH_DELAY_REPORTED" | "ORDER_CANCELLED" | "NEW_TECH"
+    event_type: Literal["URGENT_ORDER_CREATED", "TECH_DELAY_REPORTED", "ORDER_CANCELLED", "NEW_TECH"]
     order_id: Optional[str] = None
     tech_id: Optional[str] = None
     extra_min_hint: Optional[int] = None
     zone: Optional[str] = "sabaneta"
+
+
+class GpsPingIn(BaseModel):
+    lat: float = Field(ge=-90.0, le=90.0)
+    lng: float = Field(ge=-180.0, le=180.0)
+    accuracy_m: Optional[float] = Field(default=None, ge=0.0)
+
+
+class TechStatusIn(BaseModel):
+    status: TechStatus
+
+
+class OrderStatusIn(BaseModel):
+    state: OrderState
+    lat: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    lng: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
+    accuracy_m: Optional[float] = Field(default=None, ge=0.0)
+
+    @model_validator(mode="after")
+    def validate_coords_pair(self) -> "OrderStatusIn":
+        if (self.lat is None) != (self.lng is None):
+            raise ValueError("Debe enviar tanto lat como lng, o ninguno")
+        return self
+
+
+class OrderDelayIn(BaseModel):
+    extra_min_hint: Optional[Literal[30, 60]] = None

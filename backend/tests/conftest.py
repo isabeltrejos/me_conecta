@@ -12,6 +12,7 @@ def isolated_store():
     prev_redis_offline = store_service.redis_manager._offline_mode
     prev_routing_offline = store_service.routing_service.offline_mode
     prev_geo_offline = store_service.geocoding_service.offline_mode
+    prev_repo_offline = store_service.repository.offline_mode
 
     store_service.technicians.clear()
     store_service.customers.clear()
@@ -20,6 +21,7 @@ def isolated_store():
     store_service.notifications.clear()
     store_service._order_counter = 2000
 
+    store_service.repository.offline_mode = True
     store_service.redis_manager._offline_mode = True
     store_service.redis_manager._local_last_reopt = 0.0
     store_service.routing_service.offline_mode = True
@@ -34,6 +36,7 @@ def isolated_store():
         store_service.orders.clear()
         store_service.events.clear()
         store_service.notifications.clear()
+        store_service.repository.offline_mode = prev_repo_offline
         store_service.redis_manager._offline_mode = prev_redis_offline
         store_service.routing_service.offline_mode = prev_routing_offline
         store_service.geocoding_service.offline_mode = prev_geo_offline

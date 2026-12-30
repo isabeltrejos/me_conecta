@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # Notificaciones y acceso MVP
     notification_webhook_url: str = ""
     operator_pin: str = "1234"
+    require_operator_pin_header: bool = False
+    enable_scheduler: bool = True
 
     def get_cors_origins(self) -> list[str]:
         """Retorna la lista limpia de orígenes CORS permitidos."""

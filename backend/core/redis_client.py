@@ -1,6 +1,7 @@
 import asyncio
+import json
 import time
-from typing import Optional
+from typing import Any, Optional
 import redis.asyncio as aioredis
 
 from core.config import get_settings
@@ -57,6 +58,19 @@ class RedisStateManager:
         if client is not None:
             try:
                 await client.set("meconecta:reopt_cooldown", "1", ex=cooldown)
+            except Exception:
+                pass
+
+    async def set_tech_gps(self, tech_id: str, payload: dict[str, Any], ttl_seconds: int = 3600) -> None:
+        """Persiste en caliente la última telemetría GPS del técnico en Redis."""
+        client = await self.get_client()
+        if client is not None:
+            try:
+                await client.set(
+                    f"meconecta:tech:gps:{tech_id}",
+                    json.dumps(payload),
+                    ex=ttl_seconds,
+                )
             except Exception:
                 pass
 

@@ -174,6 +174,9 @@ def test_delay_without_eta_preserves_needs_attention_after_reopt(isolated_store)
     assert assigned_orders
     target = assigned_orders[0]
 
+    # Simular que ya transcurrió el cooldown para verificar que tras reoptimizar se preserva needs_attention
+    isolated_store.redis_manager._local_last_reopt = 0.0
+
     r_delay = client.post(
         "/api/simulator/inject-event",
         json={

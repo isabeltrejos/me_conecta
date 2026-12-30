@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import maplibregl from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
 import type { DepotInfo, ServiceOrder, Technician } from './types'
 
 const TECH_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#c084fc', '#fb7185', '#a3e635']
@@ -141,6 +141,15 @@ export function DispatchMap({ depot, zonesGeoJson, technicians, orders }: Dispat
       .addTo(map)
     markersRef.current.push(depotMarker)
 
+    const statusBorderColor: Record<string, string> = {
+      idle: '#0f172a',
+      en_route: '#0ea5e9',
+      on_site: '#10b981',
+      delayed: '#ef4444',
+      on_lunch: '#a855f7',
+      offline: '#64748b',
+    }
+
     const techColorMap = new Map<string, string>()
     technicians.forEach((tech, idx) => {
       const color = TECH_COLORS[idx % TECH_COLORS.length]
@@ -148,8 +157,9 @@ export function DispatchMap({ depot, zonesGeoJson, technicians, orders }: Dispat
 
       const el = document.createElement('div')
       el.className =
-        'flex h-7 w-7 items-center justify-center rounded-full border-2 border-slate-950 text-[11px] font-bold text-slate-950 shadow-lg'
+        'flex h-7 w-7 items-center justify-center rounded-full border-[3px] text-[11px] font-bold text-slate-950 shadow-lg'
       el.style.backgroundColor = color
+      el.style.borderColor = statusBorderColor[tech.status] ?? '#0f172a'
       el.textContent = tech.vehicle_type === 'camioneta' ? 'C' : 'M'
 
       const techPopupEl = document.createElement('div')

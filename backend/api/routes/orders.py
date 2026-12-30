@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from api.routes.auth import verify_operator_pin_if_required
 from api.schemas import CreateOrderIn, PinUpdateIn
 from api.service import store_service
 from domain.enums import Priority
@@ -6,7 +7,7 @@ from domain.enums import Priority
 router = APIRouter(prefix="/api", tags=["orders"])
 
 
-@router.get("/customers/lookup")
+@router.get("/customers/lookup", dependencies=[Depends(verify_operator_pin_if_required)])
 async def lookup_customer(query: str = Query(..., min_length=3)) -> dict:
     customer = store_service.lookup_customer(query)
     return {"found": customer is not None, "customer": customer}
@@ -41,7 +42,7 @@ async def track_order(tracking_code: str) -> dict:
 
 @router.patch("/orders/track/{tracking_code}/pin")
 async def update_order_pin(tracking_code: str, body: PinUpdateIn) -> dict:
-    order = store_service.update_pin(tracking_code, body.lat, body.lng)
+    order = await store_service.update_pin(tracking_code, body.lat, body.lng)
     if not order:
         raise HTTPException(status_code=404, detail="Código de seguimiento no encontrado")
     return {"order": order}
